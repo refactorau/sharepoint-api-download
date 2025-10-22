@@ -8,6 +8,7 @@ Download entire SharePoint sites (all document libraries) via Microsoft Graph. A
 - Traversal: Recursively downloads all document libraries (or filter by name)
 - Resilient: Retries on throttling (HTTP 429/503), resumes partially downloaded files
 - Preserves structure: Local folder tree mirrors SharePoint
+- Includes: Site Pages, Site Assets, Style Library, and all nested content
 
 ### Prerequisites
 - Python 3.9+
@@ -46,28 +47,30 @@ For Client Credentials (application):
 Copy `.env.example` to `.env` and fill values:
 
 ```bash
-cp .env.example .env
+cp env.example .env
 ```
 
-Important fields:
-- `TENANT_ID`: Your Entra tenant ID (GUID)
-- `CLIENT_ID`: Your app registration client ID
-- Optional for app flow: `CLIENT_SECRET`
-- `SITE_URL`: The SharePoint site, e.g. `https://yourtenant.sharepoint.com/sites/YourSiteName`
-
-5) Run (Device Code)
-
-```bash
-python -m sharepoint_downloader.cli \
-  --site-url "https://yourtenant.sharepoint.com/sites/YourSiteName" \
-  --output ./downloads
+Edit `.env` with your values:
+```env
+TENANT_ID=your-tenant-id-here
+CLIENT_ID=your-client-id-here
+CLIENT_SECRET=your-client-secret-here
+SITE_URL=https://yourtenant.sharepoint.com/sites/YourSiteName
+AUTH_FLOW=application
+OUTPUT_DIR=./downloads
+CONCURRENCY=4
 ```
 
-You will be prompted to open a URL and enter a device code. After signing in, the download will begin.
+5) Run the downloader
 
-6) Run (Client Credentials)
-
+**Simple way (recommended):**
 ```bash
+./run.sh
+```
+
+**Manual way:**
+```bash
+# Application auth (no prompts)
 python -m sharepoint_downloader.cli \
   --site-url "https://yourtenant.sharepoint.com/sites/YourSiteName" \
   --output ./downloads \
@@ -75,6 +78,14 @@ python -m sharepoint_downloader.cli \
   --tenant-id "$TENANT_ID" \
   --client-id "$CLIENT_ID" \
   --client-secret "$CLIENT_SECRET"
+
+# Device auth (requires browser sign-in)
+python -m sharepoint_downloader.cli \
+  --site-url "https://yourtenant.sharepoint.com/sites/YourSiteName" \
+  --output ./downloads \
+  --auth device \
+  --tenant-id "$TENANT_ID" \
+  --client-id "$CLIENT_ID"
 ```
 
 ### CLI Usage
@@ -106,5 +117,4 @@ Options:
 - 401/403: Verify permissions and admin consent; ensure correct auth flow
 - 404 site not found: Check `SITE_URL` host and path
 - Throttling: The downloader auto-retries with backoff; you can lower `--concurrency`
-
 

@@ -22,10 +22,12 @@ class SharePointDownloader:
         site_id = await self.graph.resolve_site_id(site_url)
         drives = await self.graph.list_drives(site_id)
 
-        # Augment with special libraries not always returned in /drives (e.g., Site Pages)
-        site_pages_drive = await self.graph.get_list_drive_by_name(site_id, "Site Pages")
-        if site_pages_drive:
-            drives.append(site_pages_drive)
+        # Augment with special libraries not always returned in /drives
+        special_libraries = ["Site Pages", "Site Assets", "Style Library", "Master Page Gallery"]
+        for lib_name in special_libraries:
+            lib_drive = await self.graph.get_list_drive_by_name(site_id, lib_name)
+            if lib_drive:
+                drives.append(lib_drive)
 
         if library_filters:
             filter_lower = {name.lower() for name in library_filters}
