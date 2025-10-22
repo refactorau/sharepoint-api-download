@@ -150,15 +150,15 @@ class SharePointStaticGenerator:
             if path_match:
                 encoded_path = path_match.group(1)
                 decoded_path = html.unquote(encoded_path)
-                # Convert /sites/SiteName/SiteAssets/... to assets/Site Assets/...
+                # Convert /sites/SiteName/SiteAssets/... to assets/Site Assets/root/...
                 if '/SiteAssets/' in decoded_path:
                     local_path = decoded_path.split('/SiteAssets/')[-1]
-                    return f"../assets/Site Assets/{local_path}"
+                    return f"../assets/Site Assets/root/{local_path}"
         
         # Handle direct SharePoint paths
         if '/sites/' in img_src and '/SiteAssets/' in img_src:
             local_path = img_src.split('/SiteAssets/')[-1]
-            return f"../assets/Site Assets/{local_path}"
+            return f"../assets/Site Assets/root/{local_path}"
         
         # Handle other SharePoint paths
         if img_src.startswith('/_layouts/'):
