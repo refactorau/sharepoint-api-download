@@ -38,27 +38,11 @@ class SharePointStaticGenerator:
     def convert_aspx_to_html(self, aspx_content: str, page_name: str) -> str:
         """Convert ASPX content to standalone HTML."""
         
-        # Extract content between <body> tags or create basic structure
-        body_match = re.search(r'<body[^>]*>(.*?)</body>', aspx_content, re.DOTALL | re.IGNORECASE)
-        if body_match:
-            body_content = body_match.group(1)
-        else:
-            # If no body tags, extract content after server controls
-            body_content = aspx_content
-            
-        # Remove SharePoint server controls and directives
-        body_content = re.sub(r'<%@[^%]*%>', '', body_content)
-        body_content = re.sub(r'<SharePoint:[^>]*>', '', body_content)
-        body_content = re.sub(r'<asp:[^>]*>', '', body_content)
-        body_content = re.sub(r'<mso:[^>]*>', '', body_content)
-        body_content = re.sub(r'<msdt:[^>]*>', '', body_content)
-        
-        # Clean up HTML
-        body_content = re.sub(r'\s+', ' ', body_content)  # Normalize whitespace
-        body_content = body_content.strip()
+        # Extract the main content from SharePoint page structure
+        content = self._extract_sharepoint_content(aspx_content)
         
         # Fix image references
-        body_content = self._fix_image_references(body_content)
+        content = self._fix_image_references(content)
         
         # Create standalone HTML
         html = f"""<!DOCTYPE html>
@@ -77,16 +61,104 @@ class SharePointStaticGenerator:
         }}
         img {{ max-width: 100%; height: auto; }}
         .content {{ margin: 20px 0; }}
+        h1, h2, h3 {{ color: #333; margin-top: 30px; }}
+        p {{ margin: 15px 0; }}
     </style>
 </head>
 <body>
     <div class="content">
-        {body_content}
+        {content}
     </div>
 </body>
 </html>"""
         
         return html
+
+    def _extract_sharepoint_content(self, aspx_content: str) -> str:
+        """Extract readable content from SharePoint ASPX page."""
+        import html
+        
+        # First, decode HTML entities
+        content = html.unescape(aspx_content)
+        
+        # Extract title from SharePoint metadata
+        title_match = re.search(r'<title>([^<]+)</title>', content, re.IGNORECASE)
+        page_title = title_match.group(1) if title_match else "Page"
+        
+        # Look for SharePoint canvas content
+        canvas_match = re.search(r'<mso:CanvasContent1[^>]*>(.*?)</mso:CanvasContent1>', content, re.DOTALL | re.IGNORECASE)
+        if canvas_match:
+            canvas_content = canvas_match.group(1)
+        else:
+            # Fallback: look for any content in the body
+            body_match = re.search(r'<body[^>]*>(.*?)</body>', content, re.DOTALL | re.IGNORECASE)
+            canvas_content = body_match.group(1) if body_match else content
+        
+        # Extract text content from SharePoint web parts
+        extracted_content = []
+        
+        # Add page title
+        if page_title and page_title != "Page":
+            extracted_content.append(f"<h1>{page_title}</h1>")
+        
+        # Extract text from data-sp-rte (rich text editor content)
+        rte_matches = re.findall(r'<div data-sp-rte[^>]*>(.*?)</div>', canvas_content, re.DOTALL | re.IGNORECASE)
+        for rte_content in rte_matches:
+            # Clean up the content
+            clean_content = re.sub(r'&lt;([^&]+)&gt;', r'<\1>', rte_content)  # Decode HTML tags
+            clean_content = re.sub(r'&quot;', '"', clean_content)  # Decode quotes
+            clean_content = re.sub(r'&amp;', '&', clean_content)  # Decode ampersands
+            if clean_content.strip():
+                extracted_content.append(clean_content)
+        
+        # Extract images from SharePoint web parts
+        img_matches = re.findall(r'<img[^>]+src=["\']([^"\']+)["\'][^>]*>', canvas_content, re.IGNORECASE)
+        for img_src in img_matches:
+            # Fix image path
+            fixed_src = self._fix_image_path(img_src)
+            extracted_content.append(f'<img src="{fixed_src}" alt="Image" style="max-width: 100%; height: auto; margin: 10px 0;">')
+        
+        # If no content found, try to extract any readable text
+        if not extracted_content:
+            # Look for any paragraph-like content
+            text_matches = re.findall(r'<p[^>]*>(.*?)</p>', canvas_content, re.DOTALL | re.IGNORECASE)
+            for text in text_matches:
+                clean_text = re.sub(r'<[^>]+>', '', text)  # Remove HTML tags
+                clean_text = clean_text.strip()
+                if clean_text and len(clean_text) > 10:  # Only meaningful content
+                    extracted_content.append(f"<p>{clean_text}</p>")
+        
+        # If still no content, show a message
+        if not extracted_content:
+            extracted_content.append("<p><em>Content could not be extracted from this SharePoint page.</em></p>")
+        
+        return "\n".join(extracted_content)
+
+    def _fix_image_path(self, img_src: str) -> str:
+        """Fix SharePoint image paths to point to local files."""
+        # Handle getpreview.ashx URLs
+        if 'getpreview.ashx' in img_src:
+            path_match = re.search(r'path=([^&]+)', img_src)
+            if path_match:
+                encoded_path = path_match.group(1)
+                decoded_path = html.unquote(encoded_path)
+                # Convert /sites/SiteName/SiteAssets/... to assets/Site Assets/...
+                if '/SiteAssets/' in decoded_path:
+                    local_path = decoded_path.split('/SiteAssets/')[-1]
+                    return f"../assets/Site Assets/{local_path}"
+        
+        # Handle direct SharePoint paths
+        if '/sites/' in img_src and '/SiteAssets/' in img_src:
+            local_path = img_src.split('/SiteAssets/')[-1]
+            return f"../assets/Site Assets/{local_path}"
+        
+        # Handle other SharePoint paths
+        if img_src.startswith('/_layouts/'):
+            # This is a SharePoint system image, skip it
+            return ""
+        
+        # Return original if no pattern matches
+        return img_src
 
     def _fix_image_references(self, content: str) -> str:
         """Fix image src attributes to point to local files."""
