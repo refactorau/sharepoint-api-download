@@ -28,10 +28,14 @@ fi
 AUTH_FLOW=${AUTH_FLOW:-application}
 OUTPUT_DIR=${OUTPUT_DIR:-./downloads}
 CONCURRENCY=${CONCURRENCY:-4}
+GENERATE_STATIC=${GENERATE_STATIC:-false}
 
 echo "Downloading SharePoint site: $SITE_URL"
 echo "Output directory: $OUTPUT_DIR"
 echo "Auth flow: $AUTH_FLOW"
+if [ "$GENERATE_STATIC" = "true" ]; then
+    echo "Static site generation: enabled"
+fi
 echo ""
 
 # Run the downloader
@@ -48,7 +52,8 @@ if [ "$AUTH_FLOW" = "application" ]; then
         --client-id "$CLIENT_ID" \
         --client-secret "$CLIENT_SECRET" \
         --concurrency "$CONCURRENCY" \
-        --skip-existing
+        --skip-existing \
+        $([ "$GENERATE_STATIC" = "true" ] && echo "--generate-static")
 else
     ./.venv/bin/python -m sharepoint_downloader.cli \
         --site-url "$SITE_URL" \
@@ -57,7 +62,8 @@ else
         --tenant-id "$TENANT_ID" \
         --client-id "$CLIENT_ID" \
         --concurrency "$CONCURRENCY" \
-        --skip-existing
+        --skip-existing \
+        $([ "$GENERATE_STATIC" = "true" ] && echo "--generate-static")
 fi
 
 echo ""

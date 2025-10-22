@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 from .auth import AuthConfig, TokenProvider
 from .graph import GraphClient
 from .downloader import SharePointDownloader
+from .static_generator import SharePointStaticGenerator
 from .utils import normalize_site_url
 
 
@@ -24,6 +25,7 @@ def main(
     client_secret: Optional[str] = typer.Option(None, "--client-secret", help="Client secret (application flow)"),
     concurrency: int = typer.Option(4, "--concurrency", help="Parallel downloads"),
     skip_existing: bool = typer.Option(True, "--skip-existing", help="Skip files that match size"),
+    generate_static: bool = typer.Option(False, "--generate-static", help="Generate standalone HTML site"),
 ):
     """Download an entire SharePoint site via Microsoft Graph."""
     load_dotenv()
@@ -55,6 +57,12 @@ def main(
     import anyio
 
     anyio.run(downloader.download_site, site, library)
+    
+    if generate_static:
+        print(f"[bold green]Generating static site...[/bold green]")
+        static_output = output / "static_site"
+        generator = SharePointStaticGenerator(output, static_output)
+        generator.generate_static_site()
 
 
 if __name__ == "__main__":
