@@ -116,7 +116,9 @@ class SharePointStaticGenerator:
         for img_src in img_matches:
             # Fix image path
             fixed_src = self._fix_image_path(img_src)
-            extracted_content.append(f'<img src="{fixed_src}" alt="Image" style="max-width: 100%; height: auto; margin: 10px 0;">')
+            # Only add images that have valid local paths
+            if fixed_src and not fixed_src.startswith('http') and not fixed_src.startswith('/_layouts/'):
+                extracted_content.append(f'<img src="{fixed_src}" alt="Image" style="max-width: 100%; height: auto; margin: 10px 0;">')
         
         # If no content found, try to extract any readable text
         if not extracted_content:
@@ -136,6 +138,12 @@ class SharePointStaticGenerator:
 
     def _fix_image_path(self, img_src: str) -> str:
         """Fix SharePoint image paths to point to local files."""
+        import html
+        
+        # Skip empty or invalid sources
+        if not img_src or img_src.strip() == "":
+            return ""
+        
         # Handle getpreview.ashx URLs
         if 'getpreview.ashx' in img_src:
             path_match = re.search(r'path=([^&]+)', img_src)
@@ -155,6 +163,10 @@ class SharePointStaticGenerator:
         # Handle other SharePoint paths
         if img_src.startswith('/_layouts/'):
             # This is a SharePoint system image, skip it
+            return ""
+        
+        # Skip external URLs (they won't work offline)
+        if img_src.startswith('http'):
             return ""
         
         # Return original if no pattern matches
