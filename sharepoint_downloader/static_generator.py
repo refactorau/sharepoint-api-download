@@ -165,8 +165,9 @@ class SharePointStaticGenerator:
             # This is a SharePoint system image, skip it
             return ""
         
-        # Skip external URLs (they won't work offline)
+        # Handle external URLs - try to download them or provide placeholder
         if img_src.startswith('http'):
+            # For now, skip external URLs but we could download them in the future
             return ""
         
         # Return original if no pattern matches
